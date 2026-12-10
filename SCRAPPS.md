@@ -69,3 +69,6 @@ reinstall of Scrapps creates a new signing key; remove old stubs before adding t
 `.github/workflows/release.yaml` builds, tests and publishes the fork (see the F-Droid metadata
 in `fdroid/`). Upstream's `build.yml` checks upstream's own package name and version, so it is
 disabled on GitHub (`gh workflow disable build`) rather than edited.
+
+`.github/workflows/sync-upstream.yaml` checks upstream every Monday and keeps one PR open from
+the `sync-upstream` branch when it has new commits. Merge it with a merge commit.

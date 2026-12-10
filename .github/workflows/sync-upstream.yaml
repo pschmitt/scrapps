@@ -1,0 +1,83 @@
+name: Sync Upstream
+
+# Weekly: if dhun2666/scrcpy-client-for-android has new commits, point the sync-upstream branch at
+# upstream's main and keep one PR open from it. Merge it with a merge commit (not squash or
+# rebase), so the fork keeps upstream's history and later syncs stay small. Conflicts only touch
+# the lines marked "scrapps:" in upstream files; see SCRAPPS.md.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream https://github.com/dhun2666/scrcpy-client-for-android.git
+          git fetch upstream main
+
+      - name: Check for new upstream commits
+        id: check
+        run: |
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "No new upstream commits."
+            echo "has_new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update sync-upstream branch
+        if: steps.check.outputs.has_new == 'true'
+        run: |
+          git branch -f sync-upstream upstream/main
+          git push origin sync-upstream --force
+
+      - name: Generate commit summary
+        if: steps.check.outputs.has_new == 'true'
+        run: |
+          commit_count=$(git rev-list --count main..upstream/main)
+          {
+            echo "Automated sync of new commits from upstream (https://github.com/dhun2666/scrcpy-client-for-android). Merge with a **merge commit** to bring them into main; resolve conflicts in the \`scrapps:\` hooks as described in SCRAPPS.md."
+            echo ""
+            echo "## New commits ($commit_count)"
+            echo ""
+            git log --no-merges --pretty='format:- %h %s (%an)' main..upstream/main | head -100
+            if [ "$commit_count" -gt 100 ]; then
+              echo ""
+              echo "_...and $((commit_count - 100)) more, truncated._"
+            fi
+          } > "$RUNNER_TEMP/sync-body.md"
+
+      - name: Ensure a single open sync PR
+        if: steps.check.outputs.has_new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing=$(gh pr list --head sync-upstream --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing" ]; then
+            gh pr create \
+              --base main \
+              --head sync-upstream \
+              --title "Sync with upstream (dhun2666/scrcpy-client-for-android)" \
+              --body-file "$RUNNER_TEMP/sync-body.md"
+          else
+            gh pr edit "$existing" --body-file "$RUNNER_TEMP/sync-body.md"
+            echo "PR #$existing already open; the branch push above updated it and the body now lists the latest commits."
+          fi
