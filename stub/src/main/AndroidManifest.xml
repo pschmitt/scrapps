@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Scrapps' AppShortcutActivity answers this action. -->
+    <queries>
+        <intent>
+            <action android:name="dev.pschmitt.scrapps.OPEN_REMOTE_APP" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/scrapps_stub_icon"
+        android:label="SCRAPPS_LABEL_PLACEHOLDER">
+        <activity
+            android:name="dev.pschmitt.scrapps.stub.Launch"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <meta-data android:name="scrapps.target" android:value="SCRAPPS_TARGET_PLACEHOLDER" />
+        <meta-data android:name="scrapps.device" android:value="SCRAPPS_DEVICE_PLACEHOLDER" />
+        <meta-data android:name="scrapps.app" android:value="SCRAPPS_APP_PLACEHOLDER" />
+        <meta-data android:name="scrapps.nonce" android:value="SCRAPPS_NONCE_PLACEHOLDER" />
+    </application>
+
+</manifest>

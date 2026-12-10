@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,6 +70,7 @@ import com.scrcpy.remote.data.SavedDevice
 import com.scrcpy.remote.ui.ScrcpyRemoteTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 /**
  * Scrapps' own screen: pick a saved device, see its apps with their real icons, and open one in a
@@ -146,6 +148,7 @@ private fun AppGrid(device: SavedDevice, onBack: () -> Unit) {
     var state by remember(device.id) { mutableStateOf<AppsState>(AppsState.Loading) }
     var query by rememberSaveable { mutableStateOf("") }
     var chosen by remember { mutableStateOf<RemoteApp?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(device.id, attempt) {
         state = AppsState.Loading
@@ -216,20 +219,30 @@ private fun AppGrid(device: SavedDevice, onBack: () -> Unit) {
     }
 
     chosen?.let { app ->
+        val stub = StubApk.packageName(device, app)
+        val inDrawer = remember(stub) { StubInstaller.isInstalled(context, stub) }
         AlertDialog(
             onDismissRequest = { chosen = null },
             icon = { AppIcon(app, 56) },
             title = { Text(app.label) },
-            text = { Text(app.packageName) },
-            confirmButton = {
-                TextButton(onClick = {
-                    chosen = null
-                    if (!AppShortcuts.supported(context) || !AppShortcuts.requestPin(context, device, app)) {
-                        Toast.makeText(context, R.string.scrapps_pin_unsupported, Toast.LENGTH_LONG).show()
+            text = {
+                Column {
+                    Text(app.packageName)
+                    TextButton(onClick = {
+                        chosen = null
+                        if (!AppShortcuts.supported(context) || !AppShortcuts.requestPin(context, device, app)) {
+                            Toast.makeText(context, R.string.scrapps_pin_unsupported, Toast.LENGTH_LONG).show()
+                        }
+                    }) { Text(stringResource(R.string.scrapps_add_to_home)) }
+                    TextButton(onClick = {
+                        chosen = null
+                        scope.launch { toggleDrawer(context, device, app, stub, inDrawer) }
+                    }) {
+                        Text(stringResource(if (inDrawer) R.string.scrapps_remove_from_drawer else R.string.scrapps_add_to_drawer))
                     }
-                }) { Text(stringResource(R.string.scrapps_add_to_home)) }
+                }
             },
-            dismissButton = {
+            confirmButton = {
                 TextButton(onClick = {
                     chosen = null
                     context.startActivity(
@@ -239,6 +252,28 @@ private fun AppGrid(device: SavedDevice, onBack: () -> Unit) {
             },
         )
     }
+}
+
+/** Installs or removes the launcher stub that shows [app] in the app drawer; see [StubApk]. */
+private suspend fun toggleDrawer(context: Context, device: SavedDevice, app: RemoteApp, stub: String, installed: Boolean) {
+    val outcome = runCatching {
+        if (installed) {
+            StubInstaller.uninstall(context, stub)
+        } else {
+            Toast.makeText(context, context.getString(R.string.scrapps_drawer_installing, app.label), Toast.LENGTH_SHORT).show()
+            val apk = withContext(Dispatchers.IO) { StubApk.build(context, device, app) }
+            StubInstaller.install(context, apk).also { apk.delete() }
+        }
+    }.getOrElse { error ->
+        Log.w(TAG, "Could not change the app drawer entry", error)
+        StubInstaller.Outcome(false, "", describe(error))
+    }
+    val message = when {
+        !outcome.ok -> context.getString(R.string.scrapps_drawer_failed, app.label, outcome.message)
+        installed -> context.getString(R.string.scrapps_drawer_removed, app.label)
+        else -> context.getString(R.string.scrapps_drawer_installed, app.label, outcome.route)
+    }
+    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 }
 
 @Composable

@@ -14,4 +14,10 @@
     <string name="scrapps_shortcut_untrusted">This shortcut was not created by Scrapps on this phone.</string>
     <string name="scrapps_device_gone">The device of this shortcut was removed.</string>
     <string name="scrapps_back">Back</string>
+    <string name="scrapps_add_to_drawer">Add to app drawer</string>
+    <string name="scrapps_remove_from_drawer">Remove from app drawer</string>
+    <string name="scrapps_drawer_installing">Adding %1$s to the app drawer…</string>
+    <string name="scrapps_drawer_installed">%1$s is in the app drawer (installed via %2$s)</string>
+    <string name="scrapps_drawer_removed">%1$s was removed from the app drawer</string>
+    <string name="scrapps_drawer_failed">Could not change the app drawer entry for %1$s: %2$s</string>
 </resources>

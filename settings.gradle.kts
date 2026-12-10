@@ -31,5 +31,6 @@ include(":app")
 include(":libadb")
 project(":libadb").projectDir = file("third_party").resolve("libadb")
 
-// scrapps: the on-device app lister (see helper/README.md)
+// scrapps: the on-device app lister and the app-drawer stub (see helper/ and stub/ README.md)
 include(":helper")
+include(":stub")

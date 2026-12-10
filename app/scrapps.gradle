@@ -35,6 +35,9 @@ android {
             // Side by side with the signed build, as in the other pschmitt apps.
             applicationIdSuffix ".debug"
         }
+        all {
+            proguardFile "scrapps-rules.pro"
+        }
         // Upstream's release build wants its own SCRCPY_* signing inputs and publisher identity;
         // this is the same minified build signed with the CI key (debug key without one).
         fdroid {
@@ -51,19 +54,34 @@ android {
         }
         // Build-type resources win over main, which renames the app without editing upstream's
         // strings.xml.
+        // Build-type manifests merge over main's, so the fork's permissions, queries and the
+        // Shizuku provider need no edit of upstream's AndroidManifest.xml.
         ["debug", "release", "localRelease", "fdroid"].each { name ->
             getByName(name).res.srcDirs += "src/scrapps/res-override"
+            getByName(name).manifest.srcFile "src/scrapps/AndroidManifest.xml"
         }
     }
 }
 
 def copyHelper = tasks.register("scrappsHelperAsset", Copy) {
-    dependsOn(":helper:assembleRelease")
+    dependsOn(":helper:assembleRelease", ":stub:assembleRelease")
     from(project(":helper").layout.buildDirectory.dir("outputs/apk/release")) {
         include("*.apk")
         rename { "scrapps-helper.apk" }
     }
+    from(project(":stub").layout.buildDirectory.dir("outputs/apk/release")) {
+        include("*.apk")
+        rename { "scrapps-stub.apk" }
+    }
     into(helperAssets)
+}
+
+dependencies {
+    // Signs the app-drawer stubs on the phone (StubSigner.kt).
+    implementation "com.android.tools.build:apksig:8.13.2"
+    // Installs them without a prompt when Shizuku runs (StubInstaller.kt).
+    implementation "dev.rikka.shizuku:api:13.1.5"
+    implementation "dev.rikka.shizuku:provider:13.1.5"
 }
 
 tasks.configureEach { task ->

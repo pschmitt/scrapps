@@ -14,11 +14,13 @@ It installs as `dev.pschmitt.scrapps`, beside the upstream app.
 | `app/src/scrapps/` | All fork code (`dev.pschmitt.scrapps`), resources and the app name override |
 | `app/scrapps.gradle` | Application id, source sets, bundling of the helper APK |
 | `helper/` | The on-device app lister, run with `app_process` (see [helper/README.md](helper/README.md)) |
+| `stub/` | Template of the launcher APKs that put remote apps in the app drawer (see [stub/README.md](stub/README.md)) |
+| `app/src/scrapps/AndroidManifest.xml` | Install permissions, `<queries>` and the Shizuku provider, merged over upstream's manifest |
 | `flake.nix` | Nix dev shell (Android SDK, JDK) |
 
 Upstream files carry only small hooks, each marked with a `scrapps:` comment:
 
-- `settings.gradle.kts`: `include(":helper")`
+- `settings.gradle.kts`: `include(":helper")`, `include(":stub")`
 - `app/build.gradle.kts`: `apply(from = "scrapps.gradle")`
 - `AndroidManifest.xml`: the two fork activities
 - `MainActivity.kt`: the *Remote apps* button in the top bar
@@ -46,3 +48,18 @@ which the helper uses.
    no other app can set one.
 3. `ScrappsLaunch` turns that into session settings: `start_app` plus a `new_display` sized like
    this phone's screen (unless the device already has a virtual display configured).
+
+## Remote apps in the app drawer
+
+"Add to app drawer" builds a launcher APK for the remote app on the phone itself: the `:stub`
+template with its manifest strings and icon replaced (`StubApk.kt`, `AxmlStrings.kt`), signed with
+a key kept in the Android Keystore (`StubSigner.kt`). `StubInstaller.kt` installs it by the first
+route that works:
+
+1. Shizuku, when it runs: Scrapps asks for its permission once, then installs without a prompt.
+2. ADB to the phone itself, when one of the saved devices is this phone (paired Wireless
+   Debugging).
+3. Android's package installer, which asks for confirmation every time.
+
+Launching the stub opens the remote app through `AppShortcutActivity`, like a pinned shortcut. A
+reinstall of Scrapps creates a new signing key; remove old stubs before adding them again.
