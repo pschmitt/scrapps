@@ -20,4 +20,6 @@
     <string name="scrapps_drawer_installed">%1$s is in the app drawer (installed via %2$s)</string>
     <string name="scrapps_drawer_removed">%1$s was removed from the app drawer</string>
     <string name="scrapps_drawer_failed">Could not change the app drawer entry for %1$s: %2$s</string>
+    <string name="scrapps_options">Options</string>
+    <string name="scrapps_badge_icons">Badge remote app icons</string>
 </resources>

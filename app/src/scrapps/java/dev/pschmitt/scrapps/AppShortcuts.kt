@@ -2,9 +2,6 @@ package dev.pschmitt.scrapps
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -29,17 +26,20 @@ internal object AppShortcuts {
         val shortcut = ShortcutInfoCompat.Builder(context, "app:${device.id}:${app.packageName}")
             .setShortLabel(app.label)
             .setLongLabel("${app.label} · ${device.name.ifBlank { device.host }}")
-            .setIcon(icon(app))
+            .setIcon(icon(context, app))
             .setIntent(intent)
             .build()
         return ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
     }
 
-    private fun icon(app: RemoteApp): IconCompat {
-        val bitmap = app.icon ?: return IconCompat.createWithBitmap(placeholder())
-        return if (app.adaptive) IconCompat.createWithAdaptiveBitmap(bitmap) else IconCompat.createWithBitmap(bitmap)
+    private fun icon(context: Context, app: RemoteApp): IconCompat {
+        val visible = RemoteIcons.visible(context, app, ICON_PX)
+        return if (app.adaptive) {
+            IconCompat.createWithAdaptiveBitmap(RemoteIcons.adaptiveLayer(visible, ICON_PX * 3 / 2))
+        } else {
+            IconCompat.createWithBitmap(visible)
+        }
     }
 
-    private fun placeholder(): Bitmap =
-        Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also { Canvas(it).drawColor(Color.GRAY) }
+    private const val ICON_PX = 288
 }

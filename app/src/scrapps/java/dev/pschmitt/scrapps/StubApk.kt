@@ -48,7 +48,7 @@ internal object StubApk {
             "SCRAPPS_APP_PLACEHOLDER" to app.packageName,
             "SCRAPPS_NONCE_PLACEHOLDER" to ShortcutTrust.nonce(context),
         )
-        val (foreground, background) = iconLayers(app)
+        val (foreground, background) = iconLayers(context, app)
         val unsigned = File(dir, "unsigned.apk")
         ZipFile(template).use { zip ->
             ZipOutputStream(unsigned.outputStream().buffered()).use { out ->
@@ -97,28 +97,24 @@ internal object StubApk {
     }
 
     /**
-     * The adaptive icon's layers. The helper renders an adaptive remote icon as its visible part
-     * (the middle 72 of 108 dp), so it fills the middle two thirds of the foreground and, scaled
-     * up, the background, which keeps its edges when a launcher moves the layers. A legacy icon
-     * sits smaller on white, like Android shows legacy icons itself.
+     * The adaptive icon's layers. An adaptive remote icon's visible part fills the middle two
+     * thirds of the foreground and, scaled up, the background, which keeps its edges when a
+     * launcher moves the layers. A legacy icon sits smaller on white, like Android shows legacy
+     * icons itself. [RemoteIcons] adds the badge.
      */
-    private fun iconLayers(app: RemoteApp): Pair<ByteArray, ByteArray> {
-        val icon = app.icon
+    private fun iconLayers(context: Context, app: RemoteApp): Pair<ByteArray, ByteArray> {
+        val visible = RemoteIcons.visible(context, app, ICON_PX * 2 / 3)
         val foreground = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
         val background = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-        Canvas(background).drawColor(Color.WHITE)
-        if (icon != null) {
+        if (app.adaptive) {
             val third = ICON_PX / 6
-            if (app.adaptive) {
-                Canvas(foreground).drawBitmap(icon, null, Rect(third, third, ICON_PX - third, ICON_PX - third), paint)
-                Canvas(background).drawBitmap(icon, null, Rect(0, 0, ICON_PX, ICON_PX), paint)
-            } else {
-                val inset = ICON_PX / 4
-                Canvas(foreground).drawBitmap(icon, null, Rect(inset, inset, ICON_PX - inset, ICON_PX - inset), paint)
-            }
+            Canvas(foreground).drawBitmap(visible, null, Rect(third, third, ICON_PX - third, ICON_PX - third), paint)
+            Canvas(background).drawBitmap(visible, null, Rect(0, 0, ICON_PX, ICON_PX), paint)
         } else {
-            Canvas(background).drawColor(Color.GRAY)
+            val inset = ICON_PX / 4
+            Canvas(foreground).drawBitmap(visible, null, Rect(inset, inset, ICON_PX - inset, ICON_PX - inset), paint)
+            Canvas(background).drawColor(Color.WHITE)
         }
         return png(foreground) to png(background)
     }

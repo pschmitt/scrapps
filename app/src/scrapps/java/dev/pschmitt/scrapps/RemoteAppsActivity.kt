@@ -31,9 +31,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -111,6 +115,7 @@ private fun DevicePicker(devices: List<SavedDevice>, onPick: (SavedDevice) -> Un
         TopAppBar(
             title = { Text(stringResource(R.string.scrapps_pick_device)) },
             navigationIcon = { BackButton(onBack) },
+            actions = { OptionsMenu() },
         )
     }) { padding ->
         if (devices.isEmpty()) {
@@ -170,6 +175,7 @@ private fun AppGrid(device: SavedDevice, onBack: () -> Unit) {
         TopAppBar(
             title = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = { BackButton(onBack) },
+            actions = { OptionsMenu() },
         )
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -274,6 +280,27 @@ private suspend fun toggleDrawer(context: Context, device: SavedDevice, app: Rem
         else -> context.getString(R.string.scrapps_drawer_installed, app.label, outcome.route)
     }
     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+}
+
+/** Scrapps' options: for now whether new remote-app icons get the Scrapps badge. */
+@Composable
+private fun OptionsMenu() {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var badge by remember { mutableStateOf(RemoteIcons.badgeEnabled(context)) }
+    IconButton(onClick = { open = true }) {
+        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.scrapps_options))
+    }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.scrapps_badge_icons)) },
+            trailingIcon = { Checkbox(checked = badge, onCheckedChange = null) },
+            onClick = {
+                badge = !badge
+                RemoteIcons.setBadgeEnabled(context, badge)
+            },
+        )
+    }
 }
 
 @Composable
