@@ -63,3 +63,9 @@ route that works:
 
 Launching the stub opens the remote app through `AppShortcutActivity`, like a pinned shortcut. A
 reinstall of Scrapps creates a new signing key; remove old stubs before adding them again.
+
+## CI
+
+`.github/workflows/release.yaml` builds, tests and publishes the fork (see the F-Droid metadata
+in `fdroid/`). Upstream's `build.yml` checks upstream's own package name and version, so it is
+disabled on GitHub (`gh workflow disable build`) rather than edited.
