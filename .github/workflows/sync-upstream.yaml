@@ -17,9 +17,6 @@ jobs:
     uses: pschmitt/ci-workflows/.github/workflows/sync-upstream.yaml@main
     with:
       upstream-url: https://github.com/dhun2666/scrcpy-client-for-android.git
-      upstream-name: dhun2666/scrcpy-client-for-android
-      upstream-branch: main
-      base-branch: main
       pr-note: Resolve conflicts in the `scrapps:` hooks as described in SCRAPPS.md.
     permissions:
       contents: write
