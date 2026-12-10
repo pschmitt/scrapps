@@ -30,3 +30,6 @@ rootProject.name = "ScrcpyRemote"
 include(":app")
 include(":libadb")
 project(":libadb").projectDir = file("third_party").resolve("libadb")
+
+// scrapps: the on-device app lister (see helper/README.md)
+include(":helper")

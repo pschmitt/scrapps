@@ -262,3 +262,6 @@ dependencies {
     // Test-only: the native SPAKE2 library the app replaced, to check the two agree.
     androidTestImplementation(libs.spake2.android)
 }
+
+// scrapps: fork additions, see scrapps.gradle
+apply(from = "scrapps.gradle")

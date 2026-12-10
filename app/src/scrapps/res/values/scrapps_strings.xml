@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scrapps_remote_apps">Remote apps</string>
+    <string name="scrapps_pick_device">Pick a device</string>
+    <string name="scrapps_no_devices">Add a device first, then come back here to pick its apps.</string>
+    <string name="scrapps_loading_apps">Reading the apps of %1$s…</string>
+    <string name="scrapps_load_failed">Could not read the apps of %1$s: %2$s</string>
+    <string name="scrapps_retry">Retry</string>
+    <string name="scrapps_search_apps">Search apps</string>
+    <string name="scrapps_open">Open</string>
+    <string name="scrapps_add_to_home">Add to home screen</string>
+    <string name="scrapps_pin_unsupported">This launcher cannot add shortcuts.</string>
+    <string name="scrapps_shortcut_label">%1$s</string>
+    <string name="scrapps_shortcut_untrusted">This shortcut was not created by Scrapps on this phone.</string>
+    <string name="scrapps_device_gone">The device of this shortcut was removed.</string>
+    <string name="scrapps_back">Back</string>
+</resources>

@@ -1,0 +1,307 @@
+package dev.pschmitt.scrapps
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.util.Log
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.scrcpy.remote.R
+import com.scrcpy.remote.data.DeviceRepository
+import com.scrcpy.remote.data.SavedDevice
+import com.scrcpy.remote.ui.ScrcpyRemoteTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Scrapps' own screen: pick a saved device, see its apps with their real icons, and open one in a
+ * virtual display or pin it to the home screen as if it were installed here.
+ */
+class RemoteAppsActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        val repository = DeviceRepository.get(this)
+        setContent {
+            ScrcpyRemoteTheme {
+                val devices by repository.devices.collectAsState()
+                var selectedId by rememberSaveable { mutableStateOf(intent.getStringExtra(EXTRA_DEVICE_ID)) }
+                val selected = devices.firstOrNull { it.id == selectedId }
+                if (selected == null) {
+                    DevicePicker(devices, onPick = { selectedId = it.id }, onBack = ::finish)
+                } else {
+                    BackHandler { selectedId = null }
+                    AppGrid(selected, onBack = { selectedId = null })
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_DEVICE_ID = "dev.pschmitt.scrapps.DEVICE_ID"
+
+        fun newIntent(context: Context, deviceId: String? = null): Intent =
+            Intent(context, RemoteAppsActivity::class.java).putExtra(EXTRA_DEVICE_ID, deviceId)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DevicePicker(devices: List<SavedDevice>, onPick: (SavedDevice) -> Unit, onBack: () -> Unit) {
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.scrapps_pick_device)) },
+            navigationIcon = { BackButton(onBack) },
+        )
+    }) { padding ->
+        if (devices.isEmpty()) {
+            Text(
+                stringResource(R.string.scrapps_no_devices),
+                modifier = Modifier.padding(padding).padding(24.dp),
+            )
+            return@Scaffold
+        }
+        LazyColumn(Modifier.padding(padding).fillMaxSize()) {
+            items(devices, key = { it.id }) { device ->
+                ListItem(
+                    headlineContent = { Text(device.name.ifBlank { device.host }) },
+                    supportingContent = { Text("${device.host}:${device.port}") },
+                    modifier = Modifier.clickable { onPick(device) },
+                )
+            }
+        }
+    }
+}
+
+private sealed interface AppsState {
+    data object Loading : AppsState
+    data object AwaitingAuthorisation : AppsState
+    data class Loaded(val apps: List<RemoteApp>) : AppsState
+    data class Failed(val message: String) : AppsState
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppGrid(device: SavedDevice, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val name = device.name.ifBlank { device.host }
+    var attempt by remember { mutableIntStateOf(0) }
+    var state by remember(device.id) { mutableStateOf<AppsState>(AppsState.Loading) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var chosen by remember { mutableStateOf<RemoteApp?>(null) }
+
+    LaunchedEffect(device.id, attempt) {
+        state = AppsState.Loading
+        state = try {
+            val server = DeviceRepository.get(context).connectionSettings(device.id).serverVersion
+            val apps = withContext(Dispatchers.IO) {
+                RemoteAppCatalog.fetch(context, device.host, device.port, server, ICON_PX) {
+                    state = AppsState.AwaitingAuthorisation
+                }
+            }
+            AppsState.Loaded(apps)
+        } catch (e: Exception) {
+            Log.w(TAG, "Reading the apps of ${device.id} failed", e)
+            AppsState.Failed(describe(e))
+        }
+    }
+
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = { BackButton(onBack) },
+        )
+    }) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            when (val current = state) {
+                AppsState.Loading, AppsState.AwaitingAuthorisation -> Centered {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        if (current == AppsState.AwaitingAuthorisation) {
+                            stringResource(R.string.status_accept_on_device, device.host)
+                        } else {
+                            stringResource(R.string.scrapps_loading_apps, name)
+                        },
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                is AppsState.Failed -> Centered {
+                    Text(stringResource(R.string.scrapps_load_failed, name, current.message), textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { attempt++ }) { Text(stringResource(R.string.scrapps_retry)) }
+                }
+                is AppsState.Loaded -> {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        leadingIcon = { Icon(Icons.Default.Search, null) },
+                        placeholder = { Text(stringResource(R.string.scrapps_search_apps)) },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    val needle = query.trim()
+                    val shown = current.apps.filter {
+                        needle.isEmpty() || it.label.contains(needle, true) || it.packageName.contains(needle, true)
+                    }
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(88.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(shown, key = { it.packageName }) { app ->
+                            AppTile(app) { chosen = app }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    chosen?.let { app ->
+        AlertDialog(
+            onDismissRequest = { chosen = null },
+            icon = { AppIcon(app, 56) },
+            title = { Text(app.label) },
+            text = { Text(app.packageName) },
+            confirmButton = {
+                TextButton(onClick = {
+                    chosen = null
+                    if (!AppShortcuts.supported(context) || !AppShortcuts.requestPin(context, device, app)) {
+                        Toast.makeText(context, R.string.scrapps_pin_unsupported, Toast.LENGTH_LONG).show()
+                    }
+                }) { Text(stringResource(R.string.scrapps_add_to_home)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    chosen = null
+                    context.startActivity(
+                        ScrappsLaunch.mirrorIntent(context, device.host, device.port, device.id, app.packageName),
+                    )
+                }) { Text(stringResource(R.string.scrapps_open)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AppTile(app: RemoteApp, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 4.dp),
+    ) {
+        AppIcon(app, 56)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            app.label,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun AppIcon(app: RemoteApp, sizeDp: Int) {
+    val bitmap = app.icon
+    if (bitmap == null) {
+        Box(Modifier.size(sizeDp.dp).clip(CircleShape))
+        return
+    }
+    val image = remember(bitmap) { bitmap.asImageBitmap() }
+    // An adaptive icon arrives with its full 108 dp layers; show the masked 72 dp middle as a circle.
+    val modifier = if (app.adaptive) Modifier.size(sizeDp.dp).clip(CircleShape) else Modifier.size(sizeDp.dp)
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Image(
+            image,
+            contentDescription = null,
+            modifier = if (app.adaptive) Modifier.requiredSize((sizeDp * 1.5f).dp) else Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun Centered(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) { content() }
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    IconButton(onClick = onBack) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.scrapps_back))
+    }
+}
+
+private const val ICON_PX = 288
+private const val TAG = "ScrappsApps"
+
+/** The exception and its causes, each with its type, so "IOException" alone never stands for an error. */
+private fun describe(error: Throwable): String =
+    generateSequence(error) { it.cause?.takeIf { cause -> cause !== it } }
+        .take(3)
+        .joinToString(" ← ") { e -> e.message?.takeIf(String::isNotBlank)?.let { "${e.javaClass.simpleName}: $it" } ?: e.javaClass.simpleName }

@@ -1,5 +1,6 @@
 package com.scrcpy.remote.ui
 
+import dev.pschmitt.scrapps.ScrappsLaunch
 import com.scrcpy.remote.R
 
 import android.Manifest
@@ -500,7 +501,8 @@ class MirrorActivity : ComponentActivity() {
         // whatever this device would otherwise use, and only for this session: nothing here is
         // written back, so the saved profile is untouched when the session ends.
         val linkRequest = LinkRequest.from(intent)
-        val settingsFor = { base: MirrorSettings -> linkRequest.applyTo(base) }
+        // scrapps: a remote-app launch adds its start app and virtual display
+        val settingsFor = { base: MirrorSettings -> ScrappsLaunch.applyTo(this, intent, linkRequest.applyTo(base)) }
         // A recreated recording offer must not revive a session the user explicitly ended.
         if (!exitAfterRecording) {
             viewModel.connect(host, port, settingsFor(initialSettings), allowPortDiscovery = savedDeviceId != null,
@@ -828,7 +830,8 @@ class MirrorActivity : ComponentActivity() {
 }
 
 internal fun MirrorTarget.uiStateKey(): List<String?> =
-    arrayListOf(canonicalHost(host), port.toString(), deviceId, linkOptions.orEmpty())
+    // scrapps: a remote app is part of the key, only when there is one
+    arrayListOf(canonicalHost(host), port.toString(), deviceId, linkOptions.orEmpty()).apply { startApp?.let(::add) }
 
 @Composable
 internal fun TargetScopedMirrorUi(target: MirrorTarget, content: @Composable () -> Unit) {

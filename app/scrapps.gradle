@@ -1,0 +1,38 @@
+// scrapps: everything this fork adds to the app module, kept out of build.gradle.kts so upstream
+// changes merge cleanly. Applied from the end of build.gradle.kts.
+
+def helperAssets = layout.buildDirectory.dir("generated/scrapps-helper")
+
+android {
+    defaultConfig {
+        // Installs beside the upstream app instead of replacing it.
+        applicationId "dev.pschmitt.scrapps"
+    }
+    sourceSets {
+        main {
+            java.srcDirs += "src/scrapps/java"
+            res.srcDirs += "src/scrapps/res"
+            assets.srcDirs += helperAssets
+        }
+        // Build-type resources win over main, which renames the app without editing upstream's
+        // strings.xml.
+        ["debug", "release", "localRelease"].each { name ->
+            getByName(name).res.srcDirs += "src/scrapps/res-override"
+        }
+    }
+}
+
+def copyHelper = tasks.register("scrappsHelperAsset", Copy) {
+    dependsOn(":helper:assembleRelease")
+    from(project(":helper").layout.buildDirectory.dir("outputs/apk/release")) {
+        include("*.apk")
+        rename { "scrapps-helper.apk" }
+    }
+    into(helperAssets)
+}
+
+tasks.configureEach { task ->
+    if (task.name ==~ /(merge|generate|package).*Assets|lintVitalAnalyze.*|lintAnalyze.*|generate.*LintModel/) {
+        task.dependsOn(copyHelper)
+    }
+}

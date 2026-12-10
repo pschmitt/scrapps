@@ -114,6 +114,19 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/shared_artefacts" />
         </provider>
+        <!-- scrapps: remote apps and their home screen shortcuts -->
+        <activity
+            android:name="dev.pschmitt.scrapps.RemoteAppsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.ScrcpyRemote" />
+        <activity
+            android:name="dev.pschmitt.scrapps.AppShortcutActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <!-- /scrapps -->
     </application>
 
 </manifest>

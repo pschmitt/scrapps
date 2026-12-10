@@ -1,6 +1,8 @@
 package com.scrcpy.remote.ui
 
 import com.scrcpy.remote.R
+import dev.pschmitt.scrapps.RemoteAppsActivity
+import androidx.compose.material.icons.outlined.Apps
 
 import android.content.Intent
 import android.content.ActivityNotFoundException
@@ -1028,6 +1030,11 @@ private fun MainScreen(
                 ),
                 scrollBehavior = titleScroll,
                 actions = {
+                    // scrapps: the remote apps screen
+                    val scrappsContext = LocalContext.current
+                    IconButton(onClick = { scrappsContext.startActivity(RemoteAppsActivity.newIntent(scrappsContext)) }) {
+                        Icon(Icons.Outlined.Apps, contentDescription = stringResource(R.string.scrapps_remote_apps))
+                    }
                     IconButton(onClick = { showSettings = true }, enabled = !mutation.busy) {
                         Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings))
                     }
