@@ -1,0 +1,12 @@
+name: 'Scrapps'
+summary: 'Remote Android apps on your home screen, mirrored with scrcpy'
+license: Apache-2.0
+categories:
+  - System
+  - Connectivity
+description: |
+  Scrapps mirrors and controls another Android device with scrcpy, over Wireless Debugging or ADB over TCP.
+
+  On top of a full scrcpy client it adds remote apps: pick a saved device, see its apps with their real icons, and open one in its own virtual display sized like your phone's screen, or pin it to your home screen as if it were installed locally.
+
+  Scrapps is a fork of scrcpy-client-for-android.

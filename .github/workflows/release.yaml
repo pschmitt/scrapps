@@ -1,0 +1,36 @@
+name: Release
+
+# A push to main moves the rolling "latest" prerelease; a "vX.Y.Z" tag publishes a release.
+# Delegates to pschmitt/ci-workflows' reusable release workflow. The fdroid build type
+# (app/scrapps.gradle) is the minified release build signed with the CI key.
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - v*
+  workflow_dispatch:
+
+jobs:
+  release:
+    uses: pschmitt/ci-workflows/.github/workflows/release.yaml@main
+    with:
+      app-display-name: Scrapps
+      application-id: dev.pschmitt.scrapps
+      artifact-label: scrapps
+      gradle-debug-task: ':app:assembleDebug'
+      gradle-release-task: ':app:assembleFdroid'
+      unit-test-task: ':app:testDebugUnitTest'
+      release-apk-paths: |
+        app/build/outputs/apk/fdroid/app-fdroid.apk
+      debug-apk-paths: |
+        app/build/outputs/apk/debug/app-debug.apk
+      verify-git-revision: false
+      trigger-screenshots: false
+    secrets: inherit
+    permissions:
+      contents: write
+      actions: write
+      id-token: write
+      attestations: write

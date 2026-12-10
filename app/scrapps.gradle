@@ -3,10 +3,45 @@
 
 def helperAssets = layout.buildDirectory.dir("generated/scrapps-helper")
 
+// Versions grow with every commit on main (upstream merges included), so F-Droid and Obtainium see
+// each "latest" build as an update. Upstream's own version name is kept as the prefix.
+def commitCount = providers.exec {
+    commandLine "git", "rev-list", "--count", "HEAD"
+    ignoreExitValue = true
+}.standardOutput.asText.map { it.trim().isInteger() ? it.trim().toInteger() : 0 }.getOrElse(0)
+
+// The fleet's CI signing key (pschmitt/ci-workflows release.yaml exports CI_*); absent locally.
+def ciKeystore = System.getenv("CI_KEYSTORE_PATH")
+
 android {
     defaultConfig {
         // Installs beside the upstream app instead of replacing it.
         applicationId "dev.pschmitt.scrapps"
+        versionCode 1_000_000 + commitCount
+        versionName "${versionName}-scrapps.${commitCount}"
+    }
+    signingConfigs {
+        if (ciKeystore) {
+            ci {
+                storeFile file(ciKeystore)
+                storePassword System.getenv("CI_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("CI_KEY_ALIAS")
+                keyPassword System.getenv("CI_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            // Side by side with the signed build, as in the other pschmitt apps.
+            applicationIdSuffix ".debug"
+        }
+        // Upstream's release build wants its own SCRCPY_* signing inputs and publisher identity;
+        // this is the same minified build signed with the CI key (debug key without one).
+        fdroid {
+            initWith release
+            signingConfig ciKeystore ? signingConfigs.ci : signingConfigs.debug
+            matchingFallbacks = ["release"]
+        }
     }
     sourceSets {
         main {
@@ -16,7 +51,7 @@ android {
         }
         // Build-type resources win over main, which renames the app without editing upstream's
         // strings.xml.
-        ["debug", "release", "localRelease"].each { name ->
+        ["debug", "release", "localRelease", "fdroid"].each { name ->
             getByName(name).res.srcDirs += "src/scrapps/res-override"
         }
     }
@@ -32,7 +67,7 @@ def copyHelper = tasks.register("scrappsHelperAsset", Copy) {
 }
 
 tasks.configureEach { task ->
-    if (task.name ==~ /(merge|generate|package).*Assets|lintVitalAnalyze.*|lintAnalyze.*|generate.*LintModel/) {
+    if (task.name ==~ /(merge|generate|package).*Assets|lintVitalAnalyze.*|lintAnalyze.*|generate.*Lint.*Model|lint.*/) {
         task.dependsOn(copyHelper)
     }
 }
