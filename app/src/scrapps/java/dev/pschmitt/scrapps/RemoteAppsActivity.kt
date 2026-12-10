@@ -42,7 +42,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -75,6 +74,14 @@ import com.scrcpy.remote.ui.ScrcpyRemoteTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import com.scrcpy.remote.ui.design.DeviceAvatar
+import com.scrcpy.remote.ui.design.avatarPaletteIndex
 
 /**
  * Scrapps' own screen: pick a saved device, see its apps with their real icons, and open one in a
@@ -125,13 +132,13 @@ private fun DevicePicker(devices: List<SavedDevice>, onPick: (SavedDevice) -> Un
             )
             return@Scaffold
         }
-        LazyColumn(Modifier.padding(padding).fillMaxSize()) {
-            items(devices, key = { it.id }) { device ->
-                ListItem(
-                    headlineContent = { Text(device.name.ifBlank { device.host }) },
-                    supportingContent = { Text("${device.host}:${device.port}") },
-                    modifier = Modifier.clickable { onPick(device) },
-                )
+        LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(devices.sortedByDescending { it.isFavorite }, key = { it.id }) { device ->
+                DeviceCard(device) { onPick(device) }
             }
         }
     }
@@ -300,6 +307,49 @@ private fun OptionsMenu() {
                 RemoteIcons.setBadgeEnabled(context, badge)
             },
         )
+    }
+}
+
+/** A saved device as upstream's main screen shows it: its avatar, name and address. */
+@Composable
+private fun DeviceCard(device: SavedDevice, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DeviceAvatar(device.name, avatarPaletteIndex(device.id), icon = device.avatarIcon, size = 48.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    device.name.ifBlank { device.host },
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    device.address,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (device.isFavorite) {
+                Icon(Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
