@@ -78,7 +78,7 @@ def copyHelper = tasks.register("scrappsHelperAsset", Copy) {
 
 dependencies {
     // Signs the app-drawer stubs on the phone (StubSigner.kt).
-    implementation "com.android.tools.build:apksig:8.13.2"
+    implementation "com.android.tools.build:apksig:9.5.3"
     // Installs them without a prompt when Shizuku runs (StubInstaller.kt).
     implementation "dev.rikka.shizuku:api:13.1.5"
     implementation "dev.rikka.shizuku:provider:13.1.5"
