@@ -40,7 +40,7 @@ jobs:
         run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Unit tests, lint, and installable APKs
         run: >-
@@ -140,7 +140,7 @@ jobs:
 
       - name: Set up Gradle for the device build
         if: vars.PUBLISH_BINARY_ARTIFACTS != 'true'
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build device test APKs without uploading binaries
         if: vars.PUBLISH_BINARY_ARTIFACTS != 'true'
